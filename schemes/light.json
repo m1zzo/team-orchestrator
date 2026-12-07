@@ -1,0 +1,83 @@
+{
+  "name": "light",
+  "description": "Мелкие/простые задачи: 1 ревьюер (при UB — без UB, тесты проверяет приёмщик строкой [ub]), без разведки, приёмщик на быстрой дешёвой модели, бюджет 3M.",
+  "version": 1,
+  "builtin": true,
+  "scout": {
+    "mode": "off",
+    "max": 5,
+    "cli": "cursor",
+    "model": null,
+    "min_areas": 3,
+    "handoff_fresh_days": 7
+  },
+  "qa": "plan",
+  "qa_engine": {
+    "cli": "cursor",
+    "model": null
+  },
+  "ub": "off",
+  "coder": {
+    "cli": "cursor",
+    "model": null
+  },
+  "designer": {
+    "when": "plan",
+    "mode": "lead",
+    "lead_review": false,
+    "cli": "cursor",
+    "model": null
+  },
+  "gate": true,
+  "review": {
+    "mode": "fixed",
+    "reviewers": [
+      {
+        "focus": "general",
+        "model": "@fast",
+        "ub": "off"
+      }
+    ],
+    "risk_thresholds": [
+      2,
+      4
+    ],
+    "diff_lines": 300,
+    "diff_files": 8,
+    "pool": [
+      {
+        "focus": "logic",
+        "model": null
+      },
+      {
+        "focus": "tests",
+        "model": "@fast"
+      },
+      {
+        "focus": "scope",
+        "model": "@fast",
+        "ub": "off"
+      }
+    ]
+  },
+  "accepter": {
+    "enabled": true,
+    "cli": "cursor",
+    "model": "@fast"
+  },
+  "bestof": {
+    "enabled": false,
+    "n": 2,
+    "at_retry": 1,
+    "min_budget_left": 1500000
+  },
+  "auto_retries": 2,
+  "escalate": {
+    "verdict_conflict": true,
+    "overlap": true,
+    "budget": true,
+    "questions": true
+  },
+  "lead_accept": "always",
+  "token_budget": 3000000
+}

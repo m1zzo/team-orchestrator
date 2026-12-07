@@ -1,0 +1,40 @@
+{
+  "_note": "Скопируй в config.json и поправь пути. config.json не коммитится (см. .gitignore). Токены и ключи сюда не пишем.",
+  "port": 48740,
+  "hosts": ["127.0.0.1"],
+  "_note_hosts": "Добавь \"tailscale\" в hosts, чтобы слушать ещё и Tailscale IPv4 (по нему доступно только чтение).",
+  "import_interval_sec": 300,
+  "claude_projects": "C:\\Users\\<you>\\.claude\\projects",
+  "cursor_csv_globs": [
+    "C:\\Users\\<you>\\Downloads\\usage-events-*.csv",
+    "C:\\path\\to\\team-orchestrator\\inbox\\*.csv"
+  ],
+  "team_repos": ["C:\\path\\to\\your-repo"],
+  "ctx_warn_tokens": 150000,
+  "role_long_running_min": 30,
+  "attribution_pad_before_sec": 30,
+  "attribution_pad_after_sec": 90,
+  "runs_root": "",
+  "orch": {
+    "tf_scripts": "C:\\path\\to\\team-feature\\scripts",
+    "python": "C:\\Path\\To\\Python312\\python.exe",
+    "max_parallel": 4,
+    "max_auto_retries": 2,
+    "task_token_budget": 8000000,
+    "lead_idle_sec": 120,
+    "rescan_sec": 30,
+    "strict_scope": true
+  },
+  "telegram": {
+    "enabled": false,
+    "chat_id": "",
+    "token_env": "TEAM_ORCH_TG_TOKEN",
+    "_note": "токен только в переменной окружения пользователя TEAM_ORCH_TG_TOKEN, не в файлах; пустой chat_id или токен = выключено"
+  },
+  "lead_webhook": {
+    "enabled": false,
+    "url": "",
+    "secret_file": "secrets/lead_webhook.secret",
+    "header": "Orchd-Signature"
+  }
+}

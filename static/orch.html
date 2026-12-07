@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Оркестратор · team-orchestrator</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+ .stage{display:inline-block;padding:1px 6px;border-radius:4px;font-size:12px;background:#334}
+ .st-ACCEPTED{background:#1d4d2b}.st-ESCALATED{background:#6b2d2d}.st-CODING,.st-REVIEWING,.st-ACCEPTING,.st-QAING,.st-GATING,.st-REDCHECK{background:#2d4f6b}
+ .st-BLOCKED,.st-PAUSED{background:#5a4b1d}
+ .esc{border:1px solid #444;border-radius:6px;padding:8px 12px;margin:8px 0}
+ .esc pre{white-space:pre-wrap;max-height:360px;overflow:auto;font-size:12px}
+ .esc button{margin-right:6px}
+ nav a{margin-right:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Оркестратор</h1>
+  <nav><a href="/legacy">← Расход агентов</a><a href="/legacy/schemes">Схемы работы →</a><a href="/orchestrator">Новый интерфейс</a><span id="meta" class="muted small"></span></nav>
+</header>
+<section><h2>Эскалации (открытые)</h2><div id="esc"></div>
+<p class="muted small">Кнопки решений работают только с localhost (по Tailscale — только просмотр). Обычно решает lead через MCP <code>team-orch</code>.</p></section>
+<section><h2>Прогоны (driver=orch)</h2><div id="runs"></div></section>
+<section><h2>Подключить MCP <code>team-orch</code></h2>
+<p class="muted small">Подключение = добавление одной записи team-orch в конфиг клиента (остальные серверы не трогаются, перед записью — копия <code>.bak-&lt;время&gt;</code>). Сначала показывается diff, запись — только после подтверждения. Кнопки работают только с localhost.</p>
+<div id="mcp"></div>
+<h3>Скилл lead (SKILL.md)</h3><div id="skills"></div>
+<details><summary>JSON для любого другого клиента</summary><pre id="snip" class="small"></pre><button onclick="copyText($('snip').textContent)">копировать JSON</button></details>
+</section>
+<section><h2>Закрытые эскалации</h2><div id="done"></div></section>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const tz = (s) => s ? new Date(s).toLocaleString("ru-RU", {hour12: false}) : "";
+const tzLbl = () => { const m = -new Date().getTimezoneOffset(); return "UTC" + (m >= 0 ? "+" : "-") + Math.abs(m / 60); };
+async function j(u, o) { const r = await fetch(u, o); return r.json(); }
+async function resolve(id, decision) {
+  const note = prompt(`${decision} для ${id}: note` + (decision === "accept" ? " (что НЕ проверено)" : ""), "");
+  if (note === null) return;
+  const r = await j("/orch/resolve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({esc_id: id, decision, note})});
+  if (!r.ok) alert(JSON.stringify(r)); load();
+}
+async function load() {
+  const [s, e, all] = await Promise.all([j("/orch/status"), j("/orch/escalations"), j("/orch/escalations?all=true&brief=false")]);
+  $("meta").textContent = ` движков: ${s.engines_running}/${s.max_parallel} · lead ${s.lead_connected ? "на связи" : "не на связи"} · время ${tzLbl()}`;
+  $("esc").innerHTML = e.escalations.map((x) => `<div class="esc"><b>${esc(x.code)} ${esc(x.kind)}</b> · ${esc(x.run)} ${x.task ? "#" + x.task : ""} · ${tz(x.created)} · <code>${esc(x.id)}</code>
+    <div>${esc(x.why)}</div><details><summary>brief</summary><pre>${esc(x.brief)}</pre></details>
+    <div>${x.options.map((o) => `<button onclick="resolve('${x.id}','${o}')">${o}</button>`).join("")}</div></div>`).join("") || '<p class="muted">нет</p>';
+  $("runs").innerHTML = s.runs.map((r) => `<h3>${esc(r.run)} <span class="stage st-${esc(r.status)}">${esc(r.status)}</span> <span class="muted small">${esc(r.run_dir)}</span>${r.error ? ` <span class="bad">${esc(r.error)}</span>` : ""}</h3>
+    <div class="scroll"><table><thead><tr><th>#</th><th class="l">задача</th><th>PLAN</th><th>этап orchd</th><th>полоса</th><th>кодер×</th><th>авто-повт.</th><th>токены (точно)</th><th class="l">последнее</th></tr></thead><tbody>
+    ${r.tasks.map((t) => `<tr><td>${t.n}</td><td class="l">${esc(t.title)}</td><td>${esc(t.plan)}</td><td><span class="stage st-${esc(t.stage)}">${esc(t.stage)}</span></td><td>${esc(t.lane)}</td>
+      <td>${t.coder_runs}</td><td>${t.auto_retries}</td><td>${(t.tokens || 0).toLocaleString("ru-RU")}</td><td class="l small">${t.last && t.last[0] ? tz(t.last[0]) + " " + esc(t.last[1]) : ""}</td></tr>`).join("")}
+    </tbody></table></div>`).join("") || '<p class="muted">нет прогонов с driver=orch</p>';
+  const closed = all.escalations.filter((x) => x.status !== "open").reverse().slice(0, 30);
+  $("done").innerHTML = `<div class="scroll"><table><thead><tr><th>когда, ${tzLbl()}</th><th>код</th><th class="l">прогон</th><th>#</th><th>решение</th><th class="l">note</th></tr></thead><tbody>` +
+    closed.map((x) => `<tr><td>${tz(x.resolution?.ts)}</td><td>${esc(x.code)}</td><td class="l">${esc(x.run)}</td><td>${x.task ?? ""}</td><td>${esc(x.resolution?.decision)}</td><td class="l">${esc(x.resolution?.note)}</td></tr>`).join("") + "</tbody></table></div>";
+}
+function copyText(t) { navigator.clipboard ? navigator.clipboard.writeText(t).then(() => alert("скопировано")) : prompt("скопируй:", t); }
+async function act(url, payload, label) {
+  const post = (dry) => j(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({...payload, dry_run: dry})});
+  const d = await post(true);
+  if (!d.ok) { alert("Ошибка: " + (d.error || d.detail || JSON.stringify(d))); return; }
+  if (d.unchanged) { alert("Уже так, ничего менять не нужно"); return; }
+  if (!confirm(`${label}\n${d.path || ""}\n\n${(d.diff || "").slice(0, 3000)}\n\nПрименить?`)) return;
+  const r = await post(false);
+  alert(r.ok ? `Готово${r.backup ? "\nкопия: " + r.backup : ""}${r.restart ? "\n" + r.restart : ""}` : "Ошибка: " + (r.error || JSON.stringify(r)));
+  loadMcp();
+}
+let MCMDS = {};
+async function loadMcp() {
+  const m = await j("/orch/mcp/clients");
+  const dis = m.local ? "" : "disabled title='только с localhost'";
+  MCMDS = Object.fromEntries(m.clients.map((c) => [c.id, c.command]));
+  $("mcp").innerHTML = `<div class="scroll"><table><thead><tr><th class="l">клиент</th><th>установлен</th><th>статус</th><th class="l">конфиг</th><th class="l">другие серверы</th><th></th></tr></thead><tbody>` +
+    m.clients.map((c) => `<tr><td class="l">${esc(c.title)}</td><td>${c.installed ? "да" : "нет"}</td>
+      <td>${c.error ? `<span class="bad">${esc(c.error)}</span>` : c.connected ? (c.up_to_date ? '<span class="ok">подключён</span>' : "подключён (другие пути)") : "не подключён"}</td>
+      <td class="l small">${esc(c.config)}${c.config_exists ? "" : " (нет файла)"}</td><td class="l small">${esc((c.other_servers || []).join(", "))}</td>
+      <td><button ${dis} ${c.installed || c.config_exists ? "" : "disabled title='клиент не найден'"} onclick="act('/orch/mcp/connect',{client:'${c.id}'},'Подключить team-orch: ${esc(c.title)}')">Подключить</button>
+      <button ${dis} ${c.connected ? "" : "disabled"} onclick="act('/orch/mcp/disconnect',{client:'${c.id}'},'Отключить team-orch: ${esc(c.title)}')">Отключить</button>
+      <button onclick="copyText(MCMDS['${c.id}'])">команда</button></td></tr>`).join("") + "</tbody></table></div>";
+  $("skills").innerHTML = `<div class="scroll"><table><tbody>` + m.skills.map((s) => `<tr><td class="l">${esc(s.title)}</td><td class="l small">${esc(s.path)}</td>
+      <td>${s.installed ? (s.up_to_date ? '<span class="ok">установлен</span>' : "установлен (старая версия)") : "не установлен"}</td>
+      <td><button ${dis} onclick="act('/orch/skill/install',{target:'${s.id}'},'Установить SKILL.md: ${esc(s.title)}')">${s.installed ? "Обновить" : "Установить"}</button>
+      <button ${dis} ${s.installed ? "" : "disabled"} onclick="act('/orch/skill/uninstall',{target:'${s.id}'},'Удалить SKILL.md: ${esc(s.title)}')">Удалить</button></td></tr>`).join("") + "</tbody></table></div>";
+  $("snip").textContent = m.snippet;
+}
+load(); loadMcp(); setInterval(load, 10000);
+</script>
+</body>
+</html>

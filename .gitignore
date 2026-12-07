@@ -1,0 +1,54 @@
+# Python / Node
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+node_modules/
+frontend/dist/
+
+# Локальные данные и состояние (БД, usage, прогоны, выгрузки Cursor, логи)
+/data/
+/runs/
+/inbox/
+/logs/
+/worktrees/
+/scratch/
+/share/
+/secrets/
+*.db
+*.db-*
+*.sqlite*
+*.csv
+*.stop.flag
+stop.flag
+
+# Реальный конфиг (в репозитории только config.example.json)
+/config.json
+.env
+.env.*
+*.secret
+*.pem
+*.key
+
+# Бэкапы и история схем
+*.bak
+*.bak-*
+*.old*
+*.bak*
+schemes/.history/
+schemes/.removed-*/
+.removed-*/
+schemes.bak-*/
+
+# Скриншоты и временное
+frontend/.vite/
+tools/shots/
+tools/shotter/node_modules/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

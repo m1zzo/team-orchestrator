@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Расход агентов · team-orchestrator</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Расход агентов</h1>
+  <nav><a href="/">Новый интерфейс</a> <a href="/legacy/orch">Оркестратор →</a></nav>
+  <div class="filters">
+    <label>с <input type="date" id="frm"></label>
+    <label>по <input type="date" id="to"></label>
+    <button data-preset="month">этот месяц</button>
+    <button data-preset="7">7 дней</button>
+    <button data-preset="today">сегодня</button>
+    <button data-preset="all">всё время</button>
+    <button id="btnImport" class="primary">Переимпорт</button>
+    <span id="importState" class="muted"></span>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+<p class="muted small" id="assumptions"></p>
+
+<section>
+  <h2>По дням</h2>
+  <div class="row">
+    <div class="chart"><canvas id="chDayCost"></canvas></div>
+    <div class="chart"><canvas id="chDayTok"></canvas></div>
+  </div>
+</section>
+
+<section class="grid2">
+  <div><h2>По моделям</h2><div id="tblModel"></div></div>
+  <div><h2>По ролям</h2><div id="tblRole"></div></div>
+  <div><h2>По спринтам</h2><div id="tblSprint"></div></div>
+  <div><h2>По прогонам</h2><div id="tblRun"></div></div>
+</section>
+
+<section>
+  <h2>Сессии лида (Claude Code)</h2>
+  <p class="muted small">Контекст хода = input + cache write + cache read. Красным — ходы с контекстом выше порога <span id="warnLbl"></span>. Клик по строке — график контекста по ходам.</p>
+  <div id="tblSessions"></div>
+  <div class="chart wide hidden" id="sessChartBox"><h3 id="sessTitle"></h3><canvas id="chSess"></canvas></div>
+</section>
+
+<section>
+  <h2>Утечки</h2>
+  <div class="grid2">
+    <div><h3>Самые дорогие сессии</h3><div id="tblLeakCost"></div></div>
+    <div><h3>Самый толстый средний контекст</h3><div id="tblLeakCtx"></div></div>
+    <div><h3>Повторы кодера / ревью</h3><div id="tblRetries"></div></div>
+    <div><h3>Роли без <code>.done</code> дольше порога</h3><div id="tblOpen"></div>
+      <h3>Упавшие роли и ретраи API</h3><div id="tblFailed"></div>
+      <h3>Привязка Cursor CSV к ролям</h3><div id="tblAttr"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Прогоны team-feature</h2>
+  <div id="tblRuns"></div>
+  <div id="runDetail"></div>
+</section>
+
+<footer class="muted small" id="footer"></footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

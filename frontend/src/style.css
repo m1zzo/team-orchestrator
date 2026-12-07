@@ -1,0 +1,38 @@
+:root {
+  --font: Inter, "Segoe UI Variable", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --gap: 16px;
+}
+html, body, #app { height: 100%; margin: 0; }
+body { font-family: var(--font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+html[data-theme="dark"] body { background: #0f1115; }
+html[data-theme="light"] body { background: #f5f6fa; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { opacity: .62; }
+.small { font-size: 12px; }
+.nowrap { white-space: nowrap; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num { font-variant-numeric: tabular-nums; }
+.grid { display: grid; gap: var(--gap); }
+.grid-kpi { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.grid-2 { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.grid-3 { display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: var(--gap); }
+.clickable { cursor: pointer; }
+.page { max-width: 1480px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+.section-title { font-size: 15px; font-weight: 600; margin: 0; }
+pre.code { margin: 0; padding: 12px; border-radius: 8px; overflow: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; max-height: 420px; }
+html[data-theme="dark"] pre.code { background: #0b0d11; border: 1px solid #262a33; }
+html[data-theme="light"] pre.code { background: #f3f4f8; border: 1px solid #e3e5ec; }
+.diff-add { color: #3fb950; } .diff-del { color: #f85149; } .diff-hunk { color: #6e8bff; }
+.n-data-table .n-data-table-td, .n-data-table .n-data-table-th { white-space: nowrap; }
+.wrap-cell { white-space: normal !important; }
+@media (max-width: 767px) {
+  :root { --gap: 12px; }
+  .grid-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hide-mobile { display: none !important; }
+  .span2-m { grid-column: span 2; }
+}
+@media (min-width: 768px) { .only-mobile { display: none !important; } }

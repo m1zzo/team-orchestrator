@@ -1,0 +1,74 @@
+{
+  "name": "heavy-cheap",
+  "description": "heavy на дешёвых моделях (E2E)",
+  "version": 1,
+  "builtin": false,
+  "scout": {
+    "mode": "on",
+    "max": 2,
+    "model": "composer-2.5",
+    "min_areas": 3,
+    "handoff_fresh_days": 7
+  },
+  "qa": "plan",
+  "coder": {
+    "model": null
+  },
+  "gate": true,
+  "review": {
+    "mode": "fixed",
+    "reviewers": [
+      {
+        "focus": "logic",
+        "model": "composer-2.5"
+      },
+      {
+        "focus": "tests",
+        "model": "composer-2.5"
+      },
+      {
+        "focus": "scope",
+        "model": "composer-2.5"
+      }
+    ],
+    "risk_thresholds": [
+      2,
+      4
+    ],
+    "diff_lines": 300,
+    "diff_files": 8,
+    "pool": [
+      {
+        "focus": "logic",
+        "model": null
+      },
+      {
+        "focus": "tests",
+        "model": "composer-2.5"
+      },
+      {
+        "focus": "scope",
+        "model": "composer-2.5"
+      }
+    ]
+  },
+  "accepter": {
+    "enabled": true,
+    "model": null
+  },
+  "bestof": {
+    "enabled": true,
+    "n": 2,
+    "at_retry": 1,
+    "min_budget_left": 1500000
+  },
+  "auto_retries": 2,
+  "escalate": {
+    "verdict_conflict": true,
+    "overlap": true,
+    "budget": true,
+    "questions": true
+  },
+  "lead_accept": "always",
+  "token_budget": 15000000
+}

@@ -1,0 +1,86 @@
+{
+  "name": "standard",
+  "description": "Текущий поток team-feature: кодер → gate → 1 ревьюер → приёмка Cursor → lead; 2 авто-повтора.",
+  "version": 2,
+  "builtin": false,
+  "scout": {
+    "mode": "off",
+    "max": 5,
+    "cli": "cursor",
+    "model": null,
+    "min_areas": 3,
+    "handoff_fresh_days": 7
+  },
+  "qa": "plan",
+  "qa_engine": {
+    "cli": "cursor",
+    "model": null
+  },
+  "ub": "off",
+  "coder": {
+    "cli": "cursor",
+    "model": null
+  },
+  "designer": {
+    "when": "plan",
+    "mode": "lead",
+    "lead_review": false,
+    "cli": "cursor",
+    "model": null
+  },
+  "gate": true,
+  "review": {
+    "mode": "fixed",
+    "reviewers": [
+      {
+        "focus": "general",
+        "model": "@fast",
+        "cli": "cursor"
+      }
+    ],
+    "risk_thresholds": [
+      2,
+      4
+    ],
+    "diff_lines": 300,
+    "diff_files": 8,
+    "pool": [
+      {
+        "focus": "logic",
+        "model": null,
+        "cli": "cursor"
+      },
+      {
+        "focus": "tests",
+        "model": "@fast",
+        "cli": "cursor"
+      },
+      {
+        "focus": "scope",
+        "model": "@fast",
+        "ub": "off",
+        "cli": "cursor"
+      }
+    ]
+  },
+  "accepter": {
+    "enabled": true,
+    "cli": "cursor",
+    "model": "@smart"
+  },
+  "bestof": {
+    "enabled": false,
+    "n": 2,
+    "at_retry": 1,
+    "min_budget_left": 1500000
+  },
+  "auto_retries": 2,
+  "escalate": {
+    "verdict_conflict": true,
+    "overlap": true,
+    "budget": true,
+    "questions": true
+  },
+  "lead_accept": "always",
+  "token_budget": 8000000
+}

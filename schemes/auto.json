@@ -1,0 +1,82 @@
+{
+  "name": "auto",
+  "description": "Риск-скоринг: ревьюеров 1/2/3 по риску (SENSITIVE/Contract/API/БД +2, большой diff +1, прошлые BLOCKERS +1, QA +1), разведка при >2 областях или без свежего HANDOFF, best-of-2 для механических провалов.",
+  "version": 1,
+  "builtin": true,
+  "scout": {
+    "mode": "auto",
+    "max": 5,
+    "cli": "cursor",
+    "model": null,
+    "min_areas": 3,
+    "handoff_fresh_days": 7
+  },
+  "qa": "plan",
+  "qa_engine": {
+    "cli": "cursor",
+    "model": null
+  },
+  "ub": "off",
+  "coder": {
+    "cli": "cursor",
+    "model": null
+  },
+  "designer": {
+    "when": "plan",
+    "mode": "lead",
+    "lead_review": false,
+    "cli": "cursor",
+    "model": null
+  },
+  "gate": true,
+  "review": {
+    "mode": "risk",
+    "reviewers": [
+      {
+        "focus": "general",
+        "model": null
+      }
+    ],
+    "risk_thresholds": [
+      2,
+      4
+    ],
+    "diff_lines": 300,
+    "diff_files": 8,
+    "pool": [
+      {
+        "focus": "logic",
+        "model": null
+      },
+      {
+        "focus": "tests",
+        "model": "@fast"
+      },
+      {
+        "focus": "scope",
+        "model": "@fast",
+        "ub": "off"
+      }
+    ]
+  },
+  "accepter": {
+    "enabled": true,
+    "cli": "cursor",
+    "model": null
+  },
+  "bestof": {
+    "enabled": true,
+    "n": 2,
+    "at_retry": 1,
+    "min_budget_left": 1500000
+  },
+  "auto_retries": 2,
+  "escalate": {
+    "verdict_conflict": true,
+    "overlap": true,
+    "budget": true,
+    "questions": true
+  },
+  "lead_accept": "always",
+  "token_budget": 8000000
+}

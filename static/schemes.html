@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Схемы работы · team-orchestrator</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+ nav a{margin-right:14px}
+ .form{display:grid;grid-template-columns:220px 1fr;gap:6px 12px;max-width:900px}
+ .form label{align-self:center}
+ textarea{width:100%;min-height:340px;font-family:monospace;font-size:12px}
+ .err{color:#f88}.okc{color:#8f8}
+ .editor{border:1px solid #444;border-radius:6px;padding:10px 14px;margin-top:12px}
+ input[type=text],input[type=number],select{min-width:220px}
+</style>
+</head>
+<body>
+<header><h1>Схемы работы</h1>
+<nav><a href="/legacy">Расход агентов</a><a href="/legacy/orch">← Оркестратор</a><a href="/schemes">Новый интерфейс</a><span id="meta" class="muted small"></span></nav></header>
+<section>
+<p class="muted small">Схема задаёт конвейер задачи: разведка, QA, модели, gate, ревьюеры, приёмка Cursor, best-of-N, авто-повторы, бюджет.
+Вторая приёмка lead — всегда (не отключается). Выбирает lead: <code>start_run/submit_plan(scheme=…)</code>, поле задачи <code>Scheme: имя</code>, <code>set_scheme</code>.
+Править можно только с localhost; каждая правка сохраняет прежнюю версию в <code>schemes\.history\</code>.</p>
+<div id="list"></div>
+<button id="btnNew">Новая схема (из standard)</button>
+</section>
+<section id="edit" class="editor" style="display:none">
+<h2 id="edTitle"></h2>
+<div class="form">
+ <label>имя</label><input type="text" id="f_name">
+ <label>описание</label><input type="text" id="f_description" style="width:100%">
+ <label>разведка роем</label><span><select id="f_scout_mode"><option>off</option><option>on</option><option>auto</option></select>
+   макс. <input type="number" id="f_scout_max" min="1" max="8" style="min-width:60px"> модель <input type="text" id="f_scout_model"></span>
+ <label>QA (красные тесты)</label><select id="f_qa"><option value="plan">как в задаче (QA:)</option><option value="on">всегда on</option><option value="off">всегда off</option></select>
+ <label>модель кодера</label><input type="text" id="f_coder_model" placeholder="пусто = engines.json">
+ <label>gate</label><input type="checkbox" id="f_gate">
+ <label>ревью</label><select id="f_review_mode"><option value="fixed">фиксированный список</option><option value="risk">по риску (1/2/3 из пула)</option></select>
+ <label>ревьюеры (fixed)<br><span class="muted small">строка = focus:model; focus: general, logic, tests, scope, security, perf, api; пусто = без ревью</span></label><textarea id="f_reviewers" style="min-height:70px"></textarea>
+ <label>пул (risk)</label><textarea id="f_pool" style="min-height:70px"></textarea>
+ <label>приёмка Cursor</label><span><input type="checkbox" id="f_acc_on"> модель <input type="text" id="f_acc_model" placeholder="пусто = engines.json"></span>
+ <label>best-of-N</label><span><input type="checkbox" id="f_bo_on"> N <input type="number" id="f_bo_n" min="2" max="4" style="min-width:60px"> на авто-повторе № <input type="number" id="f_bo_at" min="1" max="5" style="min-width:60px"></span>
+ <label>авто-повторов кодера</label><input type="number" id="f_retries" min="0" max="5">
+ <label>бюджет токенов на задачу</label><input type="number" id="f_budget" step="500000">
+ <label>вторая приёмка lead</label><span>всегда (правило пользователя)</span>
+</div>
+<p><button id="btnToJson">форма → JSON</button> <button id="btnFromJson">JSON → форма</button>
+ <button id="btnValidate">проверить</button> <button id="btnSave" class="primary">сохранить</button> <button id="btnCancel">закрыть</button>
+ <span id="msg"></span></p>
+<textarea id="raw"></textarea>
+</section>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+async function j(u, o) { const r = await fetch(u, o); return r.json(); }
+const post = (u, b) => j(u, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)});
+let LOCAL = false, CUR = null, EXPECT = null;
+const fmt$ = (x) => x == null ? "—" : "$" + Number(x).toFixed(3);
+async function load() {
+  const d = await j("/orch/schemes");
+  LOCAL = d.local;
+  $("meta").textContent = ` по умолчанию: ${d.default}` + (LOCAL ? "" : " · только просмотр (не localhost)");
+  const dis = LOCAL ? "" : "disabled";
+  $("list").innerHTML = `<div class="scroll"><table><thead><tr><th class="l">схема</th><th class="l">что делает</th><th>верс.</th><th>прогонов</th><th>задач</th>
+   <th>ср. $/задачу</th><th>эскалаций/задачу</th><th>повторов</th><th>доп. ревьюер поймал</th><th>best-of побед</th><th></th></tr></thead><tbody>` +
+   d.schemes.map((s) => { const t = s.stats || {}; return `<tr><td class="l"><b>${esc(s.name)}</b>${s.errors && s.errors.length ? ` <span class="err">${esc(s.errors.join("; "))}</span>` : ""}</td>
+    <td class="l small">${esc(s.description)}<br><span class="muted">${esc(s.summary)}</span></td><td>${s.version ?? ""}</td><td>${t.runs ?? 0}</td><td>${t.tasks ?? 0}</td>
+    <td>${fmt$(t.avg_cost_per_task)}</td><td>${t.escalation_rate ?? "—"}</td><td>${t.retries ?? 0}</td><td>${t.extra_catches ?? 0} / ${t.extra_reviewer_runs ?? 0}</td>
+    <td>${t.bestof_wins ?? 0} / ${t.bestof_rounds ?? 0}</td>
+    <td><button onclick="edit('${s.name}')">${LOCAL ? "изменить" : "открыть"}</button> <button ${dis} onclick="dup('${s.name}')">дублировать</button>
+     <button ${dis} onclick="del('${s.name}')">удалить</button></td></tr>`; }).join("") + "</tbody></table></div>";
+  $("btnNew").disabled = !LOCAL;
+}
+const revText = (l) => (l || []).map((r) => r.focus + (r.model ? ":" + r.model : "")).join("\n");
+const revParse = (t) => t.split(/\n/).map((x) => x.trim()).filter(Boolean).map((x) => { const [f, ...m] = x.split(":"); return {focus: f.trim(), model: m.join(":").trim() || null}; });
+function toForm(d) {
+  $("f_name").value = d.name; $("f_description").value = d.description || "";
+  $("f_scout_mode").value = d.scout.mode; $("f_scout_max").value = d.scout.max; $("f_scout_model").value = d.scout.model || "";
+  $("f_qa").value = d.qa; $("f_coder_model").value = d.coder.model || ""; $("f_gate").checked = !!d.gate;
+  $("f_review_mode").value = d.review.mode; $("f_reviewers").value = revText(d.review.reviewers); $("f_pool").value = revText(d.review.pool);
+  $("f_acc_on").checked = !!d.accepter.enabled; $("f_acc_model").value = d.accepter.model || "";
+  $("f_bo_on").checked = !!d.bestof.enabled; $("f_bo_n").value = d.bestof.n; $("f_bo_at").value = d.bestof.at_retry;
+  $("f_retries").value = d.auto_retries; $("f_budget").value = d.token_budget;
+}
+function fromForm(d) {
+  d = JSON.parse(JSON.stringify(d));
+  d.name = $("f_name").value.trim(); d.description = $("f_description").value;
+  d.scout.mode = $("f_scout_mode").value; d.scout.max = +$("f_scout_max").value; d.scout.model = $("f_scout_model").value || "composer-2.5";
+  d.qa = $("f_qa").value; d.coder.model = $("f_coder_model").value || null; d.gate = $("f_gate").checked;
+  d.review.mode = $("f_review_mode").value; d.review.reviewers = revParse($("f_reviewers").value); d.review.pool = revParse($("f_pool").value);
+  d.accepter.enabled = $("f_acc_on").checked; d.accepter.model = $("f_acc_model").value || null;
+  d.bestof.enabled = $("f_bo_on").checked; d.bestof.n = +$("f_bo_n").value; d.bestof.at_retry = +$("f_bo_at").value;
+  d.auto_retries = +$("f_retries").value; d.token_budget = +$("f_budget").value; d.lead_accept = "always";
+  return d;
+}
+function clean(d) { const x = {...d}; delete x.summary; delete x.stats; return x; }
+async function edit(name, asNew) {
+  const d = clean(await j("/orch/schemes/" + name));
+  CUR = d; EXPECT = asNew ? null : d.version;
+  if (asNew) { CUR.name = asNew; CUR.builtin = false; }
+  $("edTitle").textContent = asNew ? `Новая схема (из ${name})` : `Схема ${name} (версия ${d.version})`;
+  $("f_name").disabled = !asNew;
+  toForm(CUR); $("raw").value = JSON.stringify(CUR, null, 2); $("msg").textContent = "";
+  ["btnSave"].forEach((b) => $(b).disabled = !LOCAL);
+  $("edit").style.display = ""; $("edit").scrollIntoView();
+}
+function dup(name) { const n = prompt("Имя новой схемы (латиница, цифры, - _):", name + "-copy"); if (n) edit(name, n); }
+async function del(name) {
+  if (!confirm(`Удалить схему ${name}? Копия останется в schemes\\.history\\`)) return;
+  const r = await post("/orch/schemes/delete", {name}); alert(r.ok ? "Удалена. Копия: " + r.backup : "Ошибка: " + (r.errors || r.detail)); load();
+}
+$("btnNew").onclick = () => dup("standard");
+$("btnCancel").onclick = () => { $("edit").style.display = "none"; };
+$("btnToJson").onclick = () => { CUR = fromForm(CUR); $("raw").value = JSON.stringify(CUR, null, 2); };
+$("btnFromJson").onclick = () => { try { CUR = JSON.parse($("raw").value); toForm(CUR); $("msg").textContent = ""; } catch (e) { $("msg").innerHTML = `<span class="err">JSON: ${esc(e.message)}</span>`; } };
+$("btnValidate").onclick = async () => { CUR = fromForm(CUR); $("raw").value = JSON.stringify(CUR, null, 2);
+  const r = await post("/orch/schemes/validate", CUR); $("msg").innerHTML = r.errors.length ? `<span class="err">${esc(r.errors.join("; "))}</span>` : '<span class="okc">ок</span>'; };
+$("btnSave").onclick = async () => { CUR = fromForm(CUR); const r = await post("/orch/schemes/save", {...CUR, _expect_version: EXPECT});
+  if (r.ok) { $("msg").innerHTML = `<span class="okc">сохранено, версия ${r.version}${r.backup ? ", прежняя: " + esc(r.backup) : ""}</span>`; EXPECT = r.version; CUR.version = r.version; load(); }
+  else $("msg").innerHTML = `<span class="err">${esc((r.errors || [r.detail]).join("; "))}</span>`; };
+load();
+</script>
+</body>
+</html>

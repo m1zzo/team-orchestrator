@@ -1,0 +1,21 @@
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8a93a3;--card:#171a21;--line:#262b35;--acc:#5aa9ff;--bad:#ff6b6b;--warn:#f0b75a;--ok:#5bd18b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{position:sticky;top:0;z-index:5;background:#0f1115ee;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{font-size:18px;margin:0 12px 0 0}h2{font-size:16px;margin:22px 0 8px}h3{font-size:14px;margin:14px 0 6px;color:#c9d1dd}
+section{padding:0 18px}.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+input,button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.primary{border-color:var(--acc);color:var(--acc)}
+.muted{color:var(--mut)}.small{font-size:12px}.hidden{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.kpi .v{font-size:20px;font-weight:600}.kpi .l{color:var(--mut);font-size:12px}
+.row{display:flex;gap:14px;flex-wrap:wrap}.chart{flex:1 1 480px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;height:280px}
+.chart.wide{height:340px;margin-top:10px}.chart h3{margin:0 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:14px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{color:var(--mut);font-weight:500;position:sticky;top:0;background:var(--card)}
+td.l,th.l{text-align:left;white-space:normal;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+tr.click{cursor:pointer}tr.click:hover td{background:#1d2230}
+.bad{color:var(--bad)}.warn{color:var(--warn)}.ok{color:var(--ok)}.np{color:var(--mut);font-style:italic}
+.scroll{max-height:420px;overflow:auto;border-radius:8px}
+code{background:#222733;padding:0 4px;border-radius:4px}
+footer{padding:20px 18px}
