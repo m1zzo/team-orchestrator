@@ -1,6 +1,6 @@
 ﻿"""team-orchestrator: cost/activity dashboard + orchd (orchestrator for "driver": "orch" runs) and its HTTP API.
 
-Run:  <repo>/.venv/Scripts/pythonw.exe <repo>/app/server.py
+Run:  <repo>/.venv/Scripts/pythonw.exe <repo>/app/server.py  (Linux: <repo>/.venv/bin/python <repo>/app/server.py, see start.sh)
 Binds 127.0.0.1 and the Tailscale IPv4 (config.json "hosts"), port 48740. Logs: logs\\server.log
 """
 from __future__ import annotations
@@ -462,7 +462,9 @@ ui_api.install(app, base=BASE, cfg=CFG, prices=PRICES, orch=ORCH, conn=conn, is_
 
 # ---------------------------------------------------------------- startup
 def tailscale_ip() -> str | None:
-    exe = shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"
+    exe = shutil.which("tailscale") or (r"C:\Program Files\Tailscale\tailscale.exe" if sys.platform == "win32" else "")
+    if not exe or (sys.platform == "win32" and not os.path.isfile(exe)):
+        return None  # tailscale is not installed: do not wait for it
     for _ in range(12):
         try:
             out = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW).stdout.split()
@@ -492,6 +494,8 @@ def main() -> int:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         if sys.platform == "win32":
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # restart right after stop (TIME_WAIT)
         try:
             s.bind((h, port))
         except OSError as ex:

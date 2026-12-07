@@ -1,0 +1,2 @@
+# shell scripts must keep LF (a CRLF shebang breaks them), even with core.autocrlf=true on Windows
+*.sh text eol=lf

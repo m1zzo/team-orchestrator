@@ -121,7 +121,9 @@ async function loadAs(fresh = false) { try { as.value = await get<Autostart>('/a
 function toggleAs(enable: boolean) {
   dialog.warning({
     title: enable ? 'Включить автозапуск?' : 'Выключить автозапуск?',
-    content: enable ? 'Зарегистрирую задачу планировщика «team-orchestrator» (вход в Windows, без окна, перезапуск при сбое).' : 'Удалю задачу планировщика. Текущий сервис продолжит работать до перезагрузки или stop.ps1.',
+    content: as.value?.platform === 'linux'
+      ? (enable ? 'Включу systemd --user юнит «team-orchestrator» (запуск при входе, перезапуск при сбое).' : 'Отключу и удалю юнит systemd. Текущий сервис продолжит работать до перезагрузки или stop.sh.')
+      : (enable ? 'Зарегистрирую задачу планировщика «team-orchestrator» (вход в Windows, без окна, перезапуск при сбое).' : 'Удалю задачу планировщика. Текущий сервис продолжит работать до перезагрузки или stop.ps1.'),
     positiveText: enable ? 'Включить' : 'Выключить', negativeText: 'Отмена',
     onPositiveClick: async () => {
       asBusy.value = true
@@ -271,14 +273,14 @@ onMounted(() => { void loadMcp(); void loadHooks(); void loadTg(); void loadAs()
         </StateBlock>
       </SectionCard>
 
-      <SectionCard title="Автозапуск" sub="задача планировщика Windows при входе">
+      <SectionCard title="Автозапуск" :sub="as?.platform === 'linux' ? 'юнит systemd --user при входе' : 'задача планировщика Windows при входе'">
         <template #extra><n-button size="small" quaternary @click="loadAs(true)"><template #icon><n-icon :component="RefreshOutline" /></template></n-button></template>
         <StateBlock :loading="!as && !asErr" :error="asErr" @retry="loadAs(true)" :min-height="120">
           <div v-if="as" class="stack" style="gap: 12px">
             <div class="row">
               <n-tag :type="as.task ? 'success' : 'warning'" size="small" :bordered="false">
                 <template #icon><n-icon :component="as.task ? CheckmarkCircle : CloseCircle" /></template>
-                {{ as.task ? 'автозапуск включён' : (as.supported ? 'автозапуск выключен' : 'не Windows') }}
+                {{ as.task ? 'автозапуск включён' : (as.supported ? 'автозапуск выключен' : 'не поддерживается') }}
               </n-tag>
               <n-tag v-if="as.task" size="small" :bordered="false">{{ as.task.state === 'Running' ? 'задача работает' : as.task.state }}</n-tag>
               <n-tag :type="as.supervisor_alive ? 'success' : 'default'" size="small" :bordered="false">супервизор {{ as.supervisor_alive ? `PID ${as.supervisor_pid}` : 'не найден' }}</n-tag>
@@ -295,7 +297,8 @@ onMounted(() => { void loadMcp(); void loadHooks(); void loadTg(); void loadAs()
               <n-button v-if="as.task" size="small" secondary type="error" :disabled="app.readonly || !as.supported" :loading="asBusy" @click="toggleAs(false)">Выключить автозапуск</n-button>
               <n-button v-else size="small" type="primary" :disabled="app.readonly || !as.supported" :loading="asBusy" @click="toggleAs(true)">Включить автозапуск</n-button>
             </div>
-            <div class="small muted">Вручную: перезапуск <span class="mono">restart.ps1</span>, остановка <span class="mono">stop.ps1</span>, автозапуск <span class="mono">autostart-install.ps1 / autostart-remove.ps1</span> в <TEAM_ORCH_DIR>.</div>
+            <div v-if="as.platform === 'linux'" class="small muted">Вручную, в каталоге проекта: перезапуск <span class="mono">restart.sh</span>, остановка <span class="mono">stop.sh</span>, автозапуск <span class="mono">install-autostart.sh / uninstall-autostart.sh</span>.</div>
+            <div v-else class="small muted">Вручную, в каталоге проекта: перезапуск <span class="mono">restart.ps1</span>, остановка <span class="mono">stop.ps1</span>, автозапуск <span class="mono">autostart-install.ps1 / autostart-remove.ps1</span>.</div>
           </div>
         </StateBlock>
       </SectionCard>

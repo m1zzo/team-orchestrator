@@ -27,7 +27,7 @@ def fwd(p: str | Path) -> str:
 
 
 def python_exe() -> str:
-    venv = BASE / ".venv" / "Scripts" / "python.exe"
+    venv = BASE / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / ("python.exe" if sys.platform == "win32" else "python")
     return fwd(venv if venv.is_file() else sys.executable)
 
 

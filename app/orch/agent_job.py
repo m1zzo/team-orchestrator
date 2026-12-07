@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import re
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -42,13 +43,13 @@ def main() -> int:
     import run_engine as re_  # noqa: E402  (team-feature, read-only use)
     prompt = (f"Your full task description is in the file {a.prompt_file}. Read it completely first and then do exactly "
               "what it says. You are read-only: do not edit any files.")
-    cmd = ["pwsh", "-NoProfile", "-File", a.agent, "-p", "--trust", "--workspace", a.workspace, "--model", a.model,
+    cmd = ([] if not a.agent.lower().endswith(".ps1") else [shutil.which("pwsh") or shutil.which("powershell") or "pwsh", "-NoProfile", "-File"]) + [a.agent, "-p", "--trust", "--workspace", a.workspace, "--model", a.model,
            "--output-format", "stream-json", "--mode", "ask", prompt]
     started = now()
     code, raw, attempts = 1, b"", 0
     for attempts in range(1, 3):
         with (out / "stream.jsonl").open("wb") as fh, (out / "stderr.txt").open("wb") as eh:
-            code = subprocess.call(cmd, cwd=a.workspace, stdout=fh, stderr=eh, creationflags=0x08000000)
+            code = subprocess.call(cmd, cwd=a.workspace, stdout=fh, stderr=eh, creationflags=(0x08000000 if sys.platform == "win32" else 0))
         raw = (out / "stream.jsonl").read_bytes()
         low = (raw[-4000:] + (out / "stderr.txt").read_bytes()[-4000:]).decode("utf-8", "replace").lower()
         if code == 0 or not any(m in low for m in ("resource_exhausted", "rate limit", "too many requests")):

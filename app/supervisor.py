@@ -1,15 +1,16 @@
-"""Keeps the dashboard/orchd server alive (started by the 'team-orchestrator' logon task or start.ps1). No console window.
+"""Keeps the dashboard/orchd server alive (Windows: the 'team-orchestrator' logon task or start.ps1; Linux: start.sh or the
+systemd --user unit). No console window.
 
-- single instance: exclusive lock on data\\supervisor.lock (a second supervisor exits 0 at once);
+- single instance: exclusive lock on data/supervisor.lock (msvcrt on Windows, fcntl.flock on Linux; a second supervisor exits 0 at once);
 - restarts server.py when it dies (backoff 5s → 120s for crash loops);
 - if another server already holds the port (e.g. started by hand), it just waits and checks again;
-- data\\stop.flag (written by stop.ps1) stops it; a flag older than the last boot is ignored so autostart still works.
+- data/stop.flag (written by stop.ps1 / stop.sh) stops it; a flag older than the last boot is ignored so autostart still works.
 """
 from __future__ import annotations
 
-import ctypes
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -21,7 +22,8 @@ DATA, LOGS = BASE / "data", BASE / "logs"
 DATA.mkdir(exist_ok=True)
 LOGS.mkdir(exist_ok=True)
 STOP = DATA / "stop.flag"
-NO_WINDOW = 0x08000000
+IS_WIN = sys.platform == "win32"
+NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 
 def log(msg: str) -> None:
@@ -31,7 +33,10 @@ def log(msg: str) -> None:
 
 def boot_time() -> float:
     try:
-        return time.time() - ctypes.windll.kernel32.GetTickCount64() / 1000.0
+        if IS_WIN:
+            import ctypes
+            return time.time() - ctypes.windll.kernel32.GetTickCount64() / 1000.0
+        return time.time() - float(Path("/proc/uptime").read_text().split()[0])
     except Exception:  # noqa: BLE001
         return 0.0
 
@@ -50,10 +55,14 @@ def port_busy(port: int) -> bool:
 
 
 def main() -> int:
-    import msvcrt
     lockf = open(DATA / "supervisor.lock", "a+")
     try:
-        msvcrt.locking(lockf.fileno(), msvcrt.LK_NBLCK, 1)
+        if IS_WIN:
+            import msvcrt
+            msvcrt.locking(lockf.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lockf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return 0  # another supervisor is running
     if stop_requested():
@@ -64,14 +73,28 @@ def main() -> int:
     (DATA / "supervisor.pid").write_text(str(os.getpid()), encoding="utf-8")
     log(f"supervisor started pid {os.getpid()}")
     delay = 5
+    child: list = []
+    if not IS_WIN:
+        def _term(signum, _frame):  # systemctl stop / kill: take the server down with us
+            for c in child:
+                try:
+                    c.terminate()
+                except OSError:
+                    pass
+            log(f"supervisor got signal {signum}: exiting")
+            sys.exit(0)
+        signal.signal(signal.SIGTERM, _term)
+        signal.signal(signal.SIGINT, _term)
     while not stop_requested():
         if port_busy(port):
             time.sleep(20)  # someone else serves the port; take over if it dies
             continue
         t0 = time.time()
         p = subprocess.Popen([sys.executable, str(BASE / "app" / "server.py")], cwd=str(BASE), creationflags=NO_WINDOW)
+        child[:] = [p]
         log(f"server started pid {p.pid}")
         rc = p.wait()
+        child.clear()
         if stop_requested():
             break
         delay = 5 if time.time() - t0 > 120 else min(delay * 2, 120)

@@ -1,6 +1,6 @@
 ﻿"""Background waiter for the team-orch lead (stdlib only). Run it from Claude Code with Bash run_in_background: true:
 
-  "G:/team-orchestrator/.venv/Scripts/python.exe" "G:/team-orchestrator/tools/orch_wait.py" --max 3000
+  "<repo>/.venv/Scripts/python.exe" "<repo>/tools/orch_wait.py" --max 3000   (Linux: <repo>/.venv/bin/python)
 
 It long-polls orchd (/orch/wait, 25 s per call, zero model tokens while waiting) and EXITS when there is an open escalation
 the lead has not acked (new or old) — Claude Code then wakes the lead with a task notification, even after the turn ended.
@@ -142,8 +142,10 @@ def main() -> int:
             except Down as ex:
                 down_since = down_since or time.time()
                 if time.time() - down_since > a.down_sec:
+                    how = ("powershell -File <каталог team-orchestrator>\\start.ps1" if sys.platform == "win32"
+                           else "<каталог team-orchestrator>/start.sh")
                     print(f"ORCH_DOWN: orchd недоступен {int(time.time() - down_since)} c ({ex}). "
-                          r"Запусти powershell -File <каталог team-orchestrator>\start.ps1 и снова orch_wait.", flush=True)
+                          f"Запусти {how} и снова orch_wait.", flush=True)
                     return 2
                 time.sleep(backoff)
                 backoff = min(15.0, backoff * 1.7)

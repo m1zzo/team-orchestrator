@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -550,6 +551,16 @@ def install(app, *, base: Path, cfg: dict, prices, orch, conn, is_local, local_o
                            capture_output=True, text=True, timeout=timeout, creationflags=NO_WINDOW)
         return (r.stdout or "") + (r.stderr or "")
 
+    UNIT = "team-orchestrator.service"
+
+    def _systemctl(*args: str, timeout: int = 20) -> tuple[int, str]:
+        try:
+            r = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=timeout, stdin=subprocess.DEVNULL)
+            return r.returncode, (r.stdout or "") + (r.stderr or "")
+        except (OSError, subprocess.SubprocessError) as ex:
+            return 127, repr(ex)
+
     @app.get("/api/autostart")
     def autostart(fresh: bool = False):
         if not fresh and _as_cache["v"] and time.time() - _as_cache["t"] < 15:
@@ -559,10 +570,29 @@ def install(app, *, base: Path, cfg: dict, prices, orch, conn, is_local, local_o
             sup_pid = int((base / "data" / "supervisor.pid").read_text().strip())
         except (OSError, ValueError):
             pass
-        v = {"supported": sys.platform == "win32", "task": None, "supervisor_pid": sup_pid, "supervisor_alive": None,
-             "server_pid": None, "scripts": {"install": str(base / "autostart-install.ps1"), "remove": str(base / "autostart-remove.ps1"),
-                                             "stop": str(base / "stop.ps1"), "restart": str(base / "restart.ps1")}}
-        if sys.platform == "win32":
+        win = sys.platform == "win32"
+        ext = "ps1" if win else "sh"
+        v = {"supported": win or shutil.which("systemctl") is not None, "platform": "windows" if win else "linux",
+             "manager": "Task Scheduler" if win else "systemd --user",
+             "task": None, "supervisor_pid": sup_pid, "supervisor_alive": None,
+             "server_pid": None, "scripts": {"install": str(base / (f"autostart-install.ps1" if win else "install-autostart.sh")),
+                                             "remove": str(base / (f"autostart-remove.ps1" if win else "uninstall-autostart.sh")),
+                                             "stop": str(base / f"stop.{ext}"), "restart": str(base / f"restart.{ext}")}}
+        if not win and v["supported"]:
+            code, out = _systemctl("show", UNIT, "-p", "LoadState,UnitFileState,ActiveState,ExecMainStatus,NRestarts,ActiveEnterTimestamp")
+            props = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+            if code == 0 and props.get("UnitFileState") in ("enabled", "enabled-runtime"):
+                import getpass
+                v["task"] = {"state": "Running" if props.get("ActiveState") == "active" else props.get("ActiveState", "?"),
+                             "user": getpass.getuser(), "last_run": None, "last_result": int(props.get("ExecMainStatus") or 0),
+                             "next_run": None, "delay": "", "restart_count": int(props.get("NRestarts") or 0), "trigger": "default.target"}
+            if sup_pid:
+                try:
+                    os.kill(sup_pid, 0)
+                    v["supervisor_alive"] = True
+                except OSError:
+                    v["supervisor_alive"] = False
+        if win:
             script = ("$ErrorActionPreference='SilentlyContinue'; $t=Get-ScheduledTask -TaskName 'team-orchestrator'; $o=@{};"
                       "if($t){$i=$t|Get-ScheduledTaskInfo; $o.task=@{state=[string]$t.State; user=$t.Principal.UserId;"
                       "last_run=$(if($i.LastRunTime){$i.LastRunTime.ToString('o')}); last_result=$i.LastTaskResult;"
@@ -586,10 +616,17 @@ def install(app, *, base: Path, cfg: dict, prices, orch, conn, is_local, local_o
     @app.post("/api/autostart/{action}")
     def autostart_toggle(action: str, req: Request):
         local_only(req)
-        f = {"enable": "autostart-install.ps1", "disable": "autostart-remove.ps1"}.get(action)
+        win = sys.platform == "win32"
+        f = {"enable": "autostart-install.ps1" if win else "install-autostart.sh",
+             "disable": "autostart-remove.ps1" if win else "uninstall-autostart.sh"}.get(action)
         if not f:
             raise HTTPException(404, action)
-        out = _ps(f"& '{base / f}'", timeout=60)
+        if win:
+            out = _ps(f"& '{base / f}'", timeout=60)
+        else:
+            r = subprocess.run(["bash", str(base / f)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=60, stdin=subprocess.DEVNULL, cwd=str(base))
+            out = (r.stdout or "") + (r.stderr or "")
         _as_cache["v"] = None
         return {"ok": True, "output": out[-2000:], **autostart(True)}
 

@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+DETACH_KW: dict = ({"creationflags": 0x00000200 | NO_WINDOW} if sys.platform == "win32" else {"start_new_session": True})
 
 
 class ScriptRunner:
@@ -79,7 +80,7 @@ class ScriptRunner:
                 "--model", model, "--workspace", str(workspace), "--prompt-file", str(out / "prompt.md"), "--outdir", str(out),
                 "--role", role, "--task", str(task), "--context", json.dumps(context or [], ensure_ascii=False)] \
             + (["--report", str(report)] if report else []) + (["--write"] if write else [])
-        subprocess.Popen(args, creationflags=0x00000200 | NO_WINDOW, stdin=subprocess.DEVNULL,
+        subprocess.Popen(args, **DETACH_KW, stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
         return True, tag, f"started {tag}"
 

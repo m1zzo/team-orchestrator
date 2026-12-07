@@ -83,9 +83,23 @@ def launcher(path: str) -> list[str]:
     return [path]
 
 
+def _extra_bin_dirs() -> list[str]:
+    """Linux/macOS: places where CLI agents land that a minimal PATH (systemd --user, cron) often lacks."""
+    if sys.platform == "win32":
+        return []
+    dirs = [HOME / ".local" / "bin", HOME / ".npm-global" / "bin", HOME / "bin", HOME / ".claude" / "local",
+            HOME / ".bun" / "bin", HOME / ".cargo" / "bin", Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
+    try:
+        dirs += sorted((HOME / ".nvm" / "versions" / "node").glob("*/bin"), reverse=True)  # npm i -g under nvm
+    except OSError:
+        pass
+    return [str(d) for d in dirs if d.is_dir()]
+
+
 def which(names: list[str]) -> str | None:
+    path = os.pathsep.join([os.environ.get("PATH", ""), *_extra_bin_dirs()])
     for n in names:
-        p = shutil.which(n)
+        p = shutil.which(n) or shutil.which(n, path=path)
         if p:
             return p
     return None

@@ -16,7 +16,8 @@ from pathlib import Path
 
 NAME = "team-orch"
 BASE = Path(__file__).resolve().parent.parent
-PY = str(BASE / ".venv" / "Scripts" / "python.exe")
+IS_WIN = sys.platform == "win32"
+PY = str(BASE / ".venv" / ("Scripts" if IS_WIN else "bin") / ("python.exe" if IS_WIN else "python"))
 SCRIPT = str(BASE / "mcp" / "mcp_server.py")
 SKILL_SRC = BASE / "skill" / "team-orch" / "SKILL.md"
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
@@ -26,8 +27,12 @@ def _env(env: dict | None) -> dict:
     e = dict(os.environ)
     e.update(env or {})
     e.setdefault("USERPROFILE", str(Path.home()))
-    e.setdefault("APPDATA", str(Path(e["USERPROFILE"]) / "AppData" / "Roaming"))
-    e.setdefault("LOCALAPPDATA", str(Path(e["USERPROFILE"]) / "AppData" / "Local"))
+    if IS_WIN:
+        e.setdefault("APPDATA", str(Path(e["USERPROFILE"]) / "AppData" / "Roaming"))
+        e.setdefault("LOCALAPPDATA", str(Path(e["USERPROFILE"]) / "AppData" / "Local"))
+    else:  # Linux/macOS: XDG config dir plays the role of %APPDATA%
+        e.setdefault("APPDATA", e.get("XDG_CONFIG_HOME") or str(Path(e["USERPROFILE"]) / ".config"))
+        e.setdefault("LOCALAPPDATA", e.get("XDG_DATA_HOME") or str(Path(e["USERPROFILE"]) / ".local" / "share"))
     return e
 
 
@@ -39,7 +44,7 @@ def clients(env: dict | None = None) -> list[dict]:
     desk_cfg = A / "Claude" / "claude_desktop_config.json"
     if not desk_cfg.parent.is_dir() and store_claude:
         desk_cfg = store_claude[0] / "claude_desktop_config.json"
-    return [
+    out = [
         {"id": "claude_code", "title": "Claude Code (user scope)", "path": H / ".claude.json", "key": "mcpServers",
          "entry": {"type": "stdio", **std, "env": {}}, "detect": [H / ".claude.json", H / ".claude"],
          "cli": "claude", "restart": "перезапусти сессию Claude Code (/mcp покажет team-orch)",
@@ -58,6 +63,7 @@ def clients(env: dict | None = None) -> list[dict]:
          "restart": "VS Code: MCP: List Servers → Start",
          "command": "code --add-mcp " + json.dumps(json.dumps({"name": NAME, "type": "stdio", **std}, ensure_ascii=False), ensure_ascii=False)},
     ]
+    return out
 
 
 def _get(cid: str, env: dict | None) -> dict:

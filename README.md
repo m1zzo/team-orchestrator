@@ -15,19 +15,20 @@
 
 1. [Что это](#что-это)
 2. [Требования](#требования)
-3. [Установка](#установка)
-4. [Подключение агента (MCP + скилл)](#подключение-агента-mcp--скилл)
-5. [Движки и модели](#движки-и-модели)
-6. [Схемы](#схемы)
-7. [Gate](#gate)
-8. [Бюджеты и эскалации](#бюджеты-и-эскалации)
-9. [Защита от записи и изоляция](#защита-от-записи-и-изоляция)
-10. [Tailscale: только чтение](#tailscale-только-чтение)
-11. [Telegram и webhook](#telegram-и-webhook)
-12. [Архитектурные решения (ADR)](#архитектурные-решения-adr)
-13. [Адаптация под свои задачи](#адаптация-под-свои-задачи)
-14. [Тесты и E2E](#тесты-и-e2e)
-15. [Что не коммитить](#что-не-коммитить)
+3. [Установка (Windows)](#установка)
+4. [Linux](#linux)
+5. [Подключение агента (MCP + скилл)](#подключение-агента-mcp--скилл)
+6. [Движки и модели](#движки-и-модели)
+7. [Схемы](#схемы)
+8. [Gate](#gate)
+9. [Бюджеты и эскалации](#бюджеты-и-эскалации)
+10. [Защита от записи и изоляция](#защита-от-записи-и-изоляция)
+11. [Tailscale: только чтение](#tailscale-только-чтение)
+12. [Telegram и webhook](#telegram-и-webhook)
+13. [Архитектурные решения (ADR)](#архитектурные-решения-adr)
+14. [Адаптация под свои задачи](#адаптация-под-свои-задачи)
+15. [Тесты и E2E](#тесты-и-e2e)
+16. [Что не коммитить](#что-не-коммитить)
 
 ## Что это
 
@@ -45,7 +46,7 @@
 
 ## Требования
 
-- Windows 10/11 (супервизор, автозапуск и скрипты — PowerShell и Планировщик задач).
+- Windows 10/11 (скрипты — PowerShell, автозапуск — Планировщик задач) или Linux (скрипты `*.sh`, автозапуск — `systemd --user`, см. раздел [Linux](#linux)).
 - Python 3.12 (`requirements.txt`: fastapi, uvicorn, watchdog, pytest).
 - Node.js (LTS) — только чтобы собрать фронтенд (`frontend\`, Vue 3 + Naive UI + vue-flow).
 - Git (для worktree-изоляции задач).
@@ -53,6 +54,8 @@
 - Навык team-feature (см. предупреждение выше).
 
 ## Установка
+
+Этот раздел — Windows; для Linux см. [Linux](#linux).
 
 В примерах `<repo>` — каталог, куда ты клонировал репозиторий.
 
@@ -101,6 +104,74 @@ notepad config.json
 - Автозапуск при входе в Windows (задача планировщика `team-orchestrator`, без админа, задержка 30 с): `.\autostart-install.ps1`; снять — `.\autostart-remove.ps1`.
 - Полный переимпорт расхода с нуля: `stop.ps1`, удалить `data\orch.db*`, `start.ps1`.
 - Правка фронтенда: `cd frontend; npm run dev` (порт 5173, проксирует `/api` и `/orch` на 127.0.0.1:48740).
+
+## Linux
+
+Проект работает и на Linux (проверено: Debian-подобный дистрибутив, Python 3.13, Node 24; полный `pytest` проходит). Те же `config.json`, схемы, gate и MCP — меняются только скрипты запуска и места, где ищутся CLI.
+
+**Требования:** Python 3.11+ с модулем `venv` (Debian/Ubuntu: `sudo apt install python3-venv`), Git, Node.js LTS (только для сборки фронтенда), `systemd` для автозапуска (необязательно).
+
+**Установка:**
+
+```bash
+git clone https://github.com/m1zzo/team-orchestrator.git && cd team-orchestrator
+./setup.sh                 # .venv + pip install -r requirements.txt + npm ci && npm run build + config.json из config.example.json
+$EDITOR config.json        # пути Linux: claude_projects (~/.claude/projects), cursor_csv_globs, team_repos, orch.tf_scripts, orch.python
+```
+
+`./setup.sh --no-frontend` пропускает сборку фронтенда (без неё сервер отдаёт упрощённую страницу `/legacy`). В `config.json` пишем абсолютные пути (`~` не раскрывается);
+`orch.python` — `<repo>/.venv/bin/python`.
+
+**Управление** (те же правила, что у `.ps1`):
+
+```bash
+./start.sh      # супервизор app/supervisor.py в фоне (setsid + nohup), перезапускает сервер при падении; логи logs/supervisor.log, logs/server.log
+./stop.sh       # останавливает только супервизор и сервер этого проекта (по командной строке); data/stop.flag не даёт поднять заново до start.sh или до перезагрузки
+./restart.sh    # stop + start (как restart.ps1, без проверки «нет активных ролей» — смотри /orchestrator перед перезапуском)
+```
+
+Дашборд: <http://127.0.0.1:48740/>. Повторный `start.sh` при запущенном супервизоре ничего не делает (single instance через `flock` на `data/supervisor.lock`).
+
+**Автозапуск (systemd --user, без root):**
+
+```bash
+./install-autostart.sh     # пишет ~/.config/systemd/user/team-orchestrator.service и включает его
+./uninstall-autostart.sh   # убирает юнит; сам сервер не останавливает (для этого ./stop.sh)
+loginctl enable-linger "$USER"   # необязательно: чтобы сервис жил без открытой сессии (сервер, ssh)
+```
+
+Юнит запускает `app/supervisor.py` с `Restart=on-failure`; в него записывается `PATH` на момент установки (там обычно уже есть `~/.local/bin`, npm/nvm).
+Секреты для сервиса (например `TEAM_ORCH_TG_TOKEN=...`) — в `~/.config/team-orchestrator/env` (создаётся с правами 600, подключается как `EnvironmentFile`), не в юните и не в репозитории.
+Статус также виден на `/connections` (блок «Автозапуск» показывает юнит systemd). Если запускал `start.sh` и юнит включён, `start.sh` стартует именно юнит.
+Установка и запуск юнита проверены только до уровня генерации файла и синтаксиса скриптов: на машине, где разрабатывалась Linux-версия, не было user-сессии systemd, так что `systemctl --user enable/start` вживую не прогонялись.
+
+**Где ищутся CLI-агенты** (`app/orch/engines.py`): сначала `PATH`, затем каталоги, которых часто нет в урезанном `PATH` у `systemd --user`/cron:
+`~/.local/bin` (сюда ставятся `cursor-agent`, `claude`), `~/.npm-global/bin`, `~/bin`, `~/.claude/local`, `~/.bun/bin`, `~/.cargo/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `~/.nvm/versions/node/*/bin` (глобальный `npm i -g`, например `codex`).
+Если CLI лежит в другом месте — добавь его каталог в `PATH` (для юнита: перезапусти `./install-autostart.sh` из шелла с нужным `PATH`) или пропиши путь в `data/engine_paths.json` (`{"claude": "/путь/к/claude"}`).
+Проверено на поддельных исполняемых файлах в `~/.local/bin` и `~/.npm-global/bin` (обнаружение и запуск `--version`); реальные `cursor-agent`, `claude`, `codex` на Linux-машине разработки не запускались.
+
+**MCP на Linux** (кнопки на `/connections` работают так же, пути другие):
+
+| Клиент | Файл | Команда в записи |
+|--------|------|------------------|
+| Cursor | `~/.cursor/mcp.json` | `<repo>/.venv/bin/python` + `<repo>/mcp/mcp_server.py` |
+| Claude Code | `claude mcp add --transport stdio --scope user team-orch -- "<repo>/.venv/bin/python" "<repo>/mcp/mcp_server.py"` (пишет `~/.claude.json`) | то же |
+| Codex CLI | `~/.codex/config.toml` (вручную, синтаксис — по документации Codex) | то же |
+| VS Code | `~/.config/Code/User/mcp.json` | то же |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` | то же |
+
+```toml
+# ~/.codex/config.toml
+[mcp_servers.team-orch]
+command = "<repo>/.venv/bin/python"
+args = ["<repo>/mcp/mcp_server.py"]
+```
+
+Скилл лида — `skill/team-orch/SKILL.md` → `~/.claude/skills/team-orch/SKILL.md` (кнопка на `/connections` кладёт его же). Хуки лида (`tools/hooks`, `tools/orch_wait.py`) — чистый Python и работают на Linux.
+`tools/lead.ps1` требует PowerShell 7 (`pwsh`); на Linux проще звать те же инструменты через MCP.
+
+**Что осталось Windows-специфичным:** `*.ps1` и Планировщик задач (на Linux их заменяют `*.sh` и systemd), Claude Desktop (официальной сборки под Linux нет; путь `~/.config/Claude/claude_desktop_config.json` оставлен на случай неофициальных сборок), поиск Claude Code внутри WSL, чтение переменных окружения из реестра.
+Роли с Cursor-движком идут через `run_engine.py` из навыка team-feature, как и на Windows.
 
 ## Подключение агента (MCP + скилл)
 
@@ -320,6 +391,8 @@ UI в этом режиме блокирует кнопки правки. Дос
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests
 ```
+
+Linux: `.venv/bin/python -m pytest -q tests`.
 
 E2E на скретч-репозитории (тратит реальные токены, около $0.2): `tools\e2e_setup.py` + `tools\e2e_mcp_client.py` (нужен навык team-feature; путь — переменная `TEAM_FEATURE_DIR`).
 Типизация фронтенда: `cd frontend; npm run typecheck`.

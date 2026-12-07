@@ -23,7 +23,7 @@ BASE_URL = os.environ.get("TEAM_ORCH_URL", "http://127.0.0.1:48740").rstrip("/")
 SKILL_PATH = Path(__file__).resolve().parent.parent / "skill" / "team-orch" / "SKILL.md"
 MAX_WAIT = 25
 BASE_DIR = Path(__file__).resolve().parent.parent
-_PY = BASE_DIR / ".venv" / "Scripts" / "python.exe"
+_PY = BASE_DIR / ".venv" / ("Scripts" if sys.platform == "win32" else "bin") / ("python.exe" if sys.platform == "win32" else "python")
 WAIT_CMD = f'"{str(_PY).replace(chr(92), "/")}" "{str(BASE_DIR / "tools" / "orch_wait.py").replace(chr(92), "/")}" --max 3000'
 
 INSTRUCTIONS = (
@@ -336,7 +336,7 @@ def serve() -> None:
                 tool_result(mid, {"ok": False, "error": "unknown_tool", "name": name}, True)
             except OrchDown as ex:
                 tool_result(mid, {"ok": False, "error": "orchd недоступен", "detail": str(ex),
-                                  "fix": r"powershell -File <каталог team-orchestrator>\start.ps1"}, True)
+                                  "fix": ("powershell -File <каталог team-orchestrator>\\start.ps1" if sys.platform == "win32" else "<каталог team-orchestrator>/start.sh")}, True)
             except Exception as ex:  # noqa: BLE001
                 print(f"tool error: {ex!r}", file=sys.stderr, flush=True)
                 tool_result(mid, {"ok": False, "error": "internal_error", "detail": repr(ex)}, True)

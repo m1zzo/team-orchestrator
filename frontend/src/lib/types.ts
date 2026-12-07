@@ -121,7 +121,7 @@ export interface McpView { local: boolean; clients: McpClient[]; skills: SkillTa
 export interface DryRun { ok?: boolean; changed?: boolean; diff?: string; backup?: string | null; error?: string; errors?: string[]; path?: string; message?: string; [k: string]: unknown }
 export interface Telegram { enabled: boolean; chat_id: string; token_env: string; token_present: boolean; active: boolean }
 export interface Autostart {
-  supported: boolean; task: { state: string; user: string; last_run: string | null; last_result: number; next_run: string | null; delay: string; restart_count: number; trigger: string } | null
+  supported: boolean; platform?: 'windows' | 'linux'; manager?: string; task: { state: string; user: string; last_run: string | null; last_result: number; next_run: string | null; delay: string; restart_count: number; trigger: string } | null
   supervisor_pid: number | null; supervisor_alive: boolean | null; server_pid: number | null; scripts: Record<string, string>; error?: string
 }
 

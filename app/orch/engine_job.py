@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from orch.engines import ADAPTERS  # noqa: E402
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
-DETACH = (0x00000200 | NO_WINDOW) if sys.platform == "win32" else 0
+DETACH_KW: dict = ({"creationflags": 0x00000200 | NO_WINDOW} if sys.platform == "win32" else {"start_new_session": True})
 MAX_INLINE = 5000
 RETRY = ("resource_exhausted", "rate limit", "too many requests", "overloaded")
 CTX_MAX = 60000
@@ -188,7 +188,7 @@ def cmd_role(a) -> int:
         encoding="utf-8")
     w = [sys.executable, str(Path(__file__).resolve()), "role-worker", str(run_dir), "--role", a.role, "--task", str(a.task),
          "--cli", a.cli, "--exe", a.exe, "--model", a.model, "--tf", a.tf, "--outdir", str(out)] + (["--lane", lane] if lane else [])
-    subprocess.Popen(w, creationflags=DETACH, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    subprocess.Popen(w, **DETACH_KW, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     print(f"started {tag}: engine={a.cli} model={a.model} out={out} usage={ad.usage}")
     return 0
 
